@@ -1,29 +1,25 @@
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
 import { AppComponent } from './app.component';
+import { ThemeService } from './core/services/theme.service';
+
+@Component({ standalone: true, template: '<h1>MESS dashboard</h1>' })
+class DashboardPage {}
 
 describe('AppComponent', () => {
-  beforeEach(async () => {
+  it('shows the active page through the root router outlet', async () => {
     await TestBed.configureTestingModule({
       imports: [AppComponent],
+      providers: [
+        provideRouter([{ path: 'dashboard', component: DashboardPage }]),
+        { provide: ThemeService, useValue: {} },
+      ],
     }).compileComponents();
-  });
-
-  it('should create the app', () => {
-    const fixture = TestBed.createComponent(AppComponent);
-    const app = fixture.componentInstance;
-    expect(app).toBeTruthy();
-  });
-
-  it(`should have the 'mess-frontend' title`, () => {
-    const fixture = TestBed.createComponent(AppComponent);
-    const app = fixture.componentInstance;
-    expect(app.title).toEqual('mess-frontend');
-  });
-
-  it('should render title', () => {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('h1')?.textContent).toContain('Hello, mess-frontend');
+    await TestBed.inject(Router).navigateByUrl('/dashboard');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('h1')?.textContent).toBe('MESS dashboard');
   });
 });

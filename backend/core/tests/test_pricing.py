@@ -2,34 +2,37 @@
 Tests for core.pricing — offline freight price estimator.
 No DB required.
 """
-import pytest
+
 from decimal import Decimal
+
+import pytest
 
 from core.pricing import (
     LOADING_FEE,
     MIN_PRICE,
-    RATE_PER_KM,
     ROAD_FACTOR,
     estimate_freight_price,
 )
 from core.utils import haversine_distance
 
-
 # ── haversine_distance ──────────────────────────────────────────────────────
+
 
 class TestHaversineDistance:
     def test_same_point_is_zero(self):
-        assert haversine_distance(14.6928, -17.4467, 14.6928, -17.4467) == pytest.approx(0.0, abs=0.001)
+        assert haversine_distance(
+            14.6928, -17.4467, 14.6928, -17.4467
+        ) == pytest.approx(0.0, abs=0.001)
 
     def test_dakar_to_thies(self):
-        # Dakar → Thiès: ~70 km straight-line
+        # Spherical law-of-cosines reference, radius 6371 km (not road distance).
         dist = haversine_distance(14.6928, -17.4467, 14.7877, -16.9246)
-        assert 65 < dist < 80
+        assert dist == pytest.approx(57.127285321, abs=0.000001)
 
     def test_dakar_to_saint_louis(self):
-        # Dakar → Saint-Louis: ~270 km straight-line
+        # Spherical law-of-cosines reference for the supplied coordinates.
         dist = haversine_distance(14.6928, -17.4467, 16.0178, -16.4896)
-        assert 240 < dist < 290
+        assert dist == pytest.approx(179.550842253, abs=0.000001)
 
     def test_symmetry(self):
         d1 = haversine_distance(14.6928, -17.4467, 14.7877, -16.9246)
@@ -38,6 +41,7 @@ class TestHaversineDistance:
 
 
 # ── estimate_freight_price ──────────────────────────────────────────────────
+
 
 class TestEstimateFreightPrice:
     # Dakar coordinates
@@ -68,7 +72,9 @@ class TestEstimateFreightPrice:
     def test_road_factor_applied(self):
         est = self._estimate()
         expected_road = est.straight_distance_km * ROAD_FACTOR
-        assert est.road_distance_km == pytest.approx(float(expected_road), rel=1e-3)
+        assert est.road_distance_km == pytest.approx(
+            expected_road, rel=Decimal("0.001")
+        )
 
     def test_min_below_base_below_max(self):
         est = self._estimate()
@@ -152,8 +158,14 @@ class TestEstimateFreightPrice:
 
     def test_all_cargo_types_produce_valid_estimate(self):
         cargo_types = [
-            "GENERAL", "FRAGILE", "HAZARDOUS", "LIVESTOCK",
-            "REFRIGERATED", "BULK", "CONSTRUCTION", "ELECTRONICS",
+            "GENERAL",
+            "FRAGILE",
+            "HAZARDOUS",
+            "LIVESTOCK",
+            "REFRIGERATED",
+            "BULK",
+            "CONSTRUCTION",
+            "ELECTRONICS",
         ]
         for ct in cargo_types:
             est = self._estimate(cargo_type=ct)

@@ -1,0 +1,39 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "root=$(git rev-parse --show-toplevel) && \"$root/backend/.venv/bin/python\" \"$root/.aidlc/bin/approve_hook.py\" --client claude",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "root=$(git rev-parse --show-toplevel) && \"$root/backend/.venv/bin/python\" \"$root/.aidlc/bin/guard.py\" --client claude",
+            "timeout": 10
+          }
+        ],
+        "matcher": "*"
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "root=$(git rev-parse --show-toplevel) && \"$root/backend/.venv/bin/python\" \"$root/.aidlc/bin/format_hook.py\" --client claude",
+            "timeout": 120
+          }
+        ],
+        "matcher": "Bash|apply_patch|Edit|Write"
+      }
+    ]
+  }
+}
