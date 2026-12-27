@@ -1,0 +1,285 @@
+{
+  "schema_version": 1,
+  "base_branch": "master",
+  "enforce_only_when_active": true,
+  "delivery_enabled": false,
+  "commands": [
+    {
+      "name": "backend_db_ready",
+      "area": "backend",
+      "when": [
+        "backend/*",
+        "scripts/test_backend.sh"
+      ],
+      "cwd": "backend",
+      "argv": [
+        "bash",
+        "../scripts/test_backend.sh",
+        "--db-ready"
+      ],
+      "blocks_area": true
+    },
+    {
+      "name": "backend_check",
+      "area": "backend",
+      "when": [
+        "backend/*",
+        "scripts/test_backend.sh"
+      ],
+      "cwd": "backend",
+      "argv": [
+        "bash",
+        "../scripts/test_backend.sh",
+        "--check"
+      ],
+      "blocks_area": true
+    },
+    {
+      "name": "backend_migrations",
+      "area": "backend",
+      "when": [
+        "backend/*",
+        "scripts/test_backend.sh"
+      ],
+      "cwd": "backend",
+      "argv": [
+        "bash",
+        "../scripts/test_backend.sh",
+        "--migrations"
+      ],
+      "blocks_area": true
+    },
+    {
+      "name": "backend_lint",
+      "area": "backend",
+      "when": [
+        "backend/*",
+        "scripts/test_backend.sh"
+      ],
+      "cwd": "backend",
+      "argv": [
+        ".venv/bin/flake8",
+        "{changed_files}"
+      ],
+      "files": [
+        "backend/*.py"
+      ],
+      "only_changed": true
+    },
+    {
+      "name": "backend_format",
+      "area": "backend",
+      "when": [
+        "backend/*",
+        "scripts/test_backend.sh"
+      ],
+      "cwd": "backend",
+      "argv": [
+        ".venv/bin/black",
+        "--check",
+        "{changed_files}"
+      ],
+      "files": [
+        "backend/*.py"
+      ],
+      "only_changed": true
+    },
+    {
+      "name": "backend_imports",
+      "area": "backend",
+      "when": [
+        "backend/*",
+        "scripts/test_backend.sh"
+      ],
+      "cwd": "backend",
+      "argv": [
+        ".venv/bin/isort",
+        "--check-only",
+        "{changed_files}"
+      ],
+      "files": [
+        "backend/*.py"
+      ],
+      "only_changed": true
+    },
+    {
+      "name": "backend_test",
+      "area": "backend",
+      "when": [
+        "backend/*",
+        "scripts/test_backend.sh"
+      ],
+      "cwd": "backend",
+      "argv": [
+        "bash",
+        "../scripts/test_backend.sh",
+        "{test_dirs}"
+      ],
+      "junit": ".aidlc/work/reports/backend-junit.xml"
+    },
+    {
+      "name": "frontend_runtime",
+      "area": "frontend",
+      "when": [
+        "frontend/*",
+        ".prettierrc.json"
+      ],
+      "cwd": "frontend",
+      "argv": [
+        "node",
+        "-e",
+        "if(process.version !== 'v'+require('fs').readFileSync('.nvmrc','utf8').trim()) {console.error('Use the Node version pinned in .nvmrc');process.exit(1)}"
+      ],
+      "blocks_area": true
+    },
+    {
+      "name": "frontend_format",
+      "area": "frontend",
+      "when": [
+        "frontend/*",
+        ".prettierrc.json"
+      ],
+      "cwd": "frontend",
+      "argv": [
+        "node",
+        "node_modules/prettier/bin/prettier.cjs",
+        "--check",
+        "{changed_files}"
+      ],
+      "files": [
+        "frontend/*.ts",
+        "frontend/*.html",
+        "frontend/*.scss"
+      ],
+      "only_changed": true
+    },
+    {
+      "name": "frontend_types",
+      "area": "frontend",
+      "when": [
+        "frontend/*",
+        ".prettierrc.json"
+      ],
+      "cwd": "frontend",
+      "argv": [
+        "node",
+        "node_modules/typescript/bin/tsc",
+        "--noEmit",
+        "-p",
+        "tsconfig.app.json"
+      ]
+    },
+    {
+      "name": "frontend_test",
+      "area": "frontend",
+      "when": [
+        "frontend/*",
+        ".prettierrc.json"
+      ],
+      "cwd": "frontend",
+      "argv": [
+        "node",
+        "node_modules/@angular/cli/bin/ng.js",
+        "test",
+        "--watch=false",
+        "--browsers=ChromeHeadless",
+        "--code-coverage",
+        "{test_dirs}"
+      ],
+      "target_style": "angular"
+    },
+    {
+      "name": "frontend_build",
+      "area": "frontend",
+      "when": [
+        "frontend/*",
+        ".prettierrc.json"
+      ],
+      "cwd": "frontend",
+      "argv": [
+        "node",
+        "node_modules/@angular/cli/bin/ng.js",
+        "build"
+      ],
+      "full_only": true
+    }
+  ],
+  "coverage_threshold": 90,
+  "coverage_exclude": [
+    "*/migrations/*",
+    "*/settings/*",
+    "*/tests/*",
+    "*/tests.py",
+    "*test_*.py",
+    "*.spec.ts",
+    "*.module.ts",
+    "*/environments/*",
+    "*/main.ts",
+    "*/admin.py",
+    "*/urls.py",
+    "*/apps.py",
+    "*/__init__.py",
+    "*/asgi.py",
+    "*/wsgi.py",
+    "backend/manage.py",
+    "frontend/src/app/app.config.ts",
+    "*.routes.ts"
+  ],
+  "review": {
+    "max_rounds": 3,
+    "reviewers": [
+      {
+        "name": "general",
+        "axes": [
+          "spec",
+          "correctness",
+          "tests",
+          "standards"
+        ],
+        "command": [
+          "codex",
+          "exec"
+        ]
+      }
+    ]
+  },
+  "context_files": [
+    "CLAUDE.md",
+    "docs/aidlc.md"
+  ],
+  "always_allowed": [],
+  "known_failures": [],
+  "secret_globs": [
+    ".env",
+    ".env.*",
+    "*.pem",
+    "*.key",
+    "id_rsa*"
+  ],
+  "coverage_extensions": [
+    ".py",
+    ".ts"
+  ],
+  "unsupported_paths": [],
+  "coverage_reports": [
+    {
+      "path": ".aidlc/work/reports/backend.xml",
+      "format": "cobertura",
+      "path_prefix": "backend",
+      "when": [
+        "backend/*",
+        "scripts/test_backend.sh"
+      ]
+    },
+    {
+      "path": ".aidlc/work/reports/frontend/lcov.info",
+      "format": "lcov",
+      "path_prefix": "frontend",
+      "when": [
+        "frontend/*",
+        ".prettierrc.json"
+      ]
+    }
+  ],
+  "commits_enabled": false
+}

@@ -1,10 +1,12 @@
 """
 Tests for accounts: registration, OTP verification, login, logout.
 """
-import pytest
-from django.urls import reverse
-from django.utils import timezone
+
 from datetime import timedelta
+
+import pytest
+
+from django.utils import timezone
 
 
 @pytest.mark.django_db
@@ -34,6 +36,7 @@ class TestRegistration:
         resp = api_client.post(self.url, self._payload(role="DRIVER"))
         assert resp.status_code == 201
         from apps.accounts.models import DriverProfile, User
+
         user = User.objects.get(phone_number="+221771111111")
         assert DriverProfile.objects.filter(user=user).exists()
 
@@ -46,11 +49,15 @@ class TestRegistration:
         assert resp.status_code == 400
 
     def test_duplicate_phone_fails(self, api_client, shipper):
-        resp = api_client.post(self.url, self._payload(phone_number=str(shipper.phone_number)))
+        resp = api_client.post(
+            self.url, self._payload(phone_number=str(shipper.phone_number))
+        )
         assert resp.status_code == 400
 
     def test_short_password_fails(self, api_client):
-        resp = api_client.post(self.url, self._payload(password="short", password_confirm="short"))
+        resp = api_client.post(
+            self.url, self._payload(password="short", password_confirm="short")
+        )
         assert resp.status_code == 400
 
 
@@ -59,87 +66,121 @@ class TestLogin:
     url = "/api/v1/auth/login/"
 
     def test_valid_credentials_return_tokens(self, api_client, shipper):
-        resp = api_client.post(self.url, {
-            "phone_number": str(shipper.phone_number),
-            "password": "testpass123",
-        })
+        resp = api_client.post(
+            self.url,
+            {
+                "phone_number": str(shipper.phone_number),
+                "password": "testpass123",
+            },
+        )
         assert resp.status_code == 200
         data = resp.json()
         assert "access" in data
         assert "refresh" in data
 
     def test_wrong_password_fails(self, api_client, shipper):
-        resp = api_client.post(self.url, {
-            "phone_number": str(shipper.phone_number),
-            "password": "wrongpassword",
-        })
+        resp = api_client.post(
+            self.url,
+            {
+                "phone_number": str(shipper.phone_number),
+                "password": "wrongpassword",
+            },
+        )
         assert resp.status_code == 401
 
     def test_unknown_phone_fails(self, api_client):
-        resp = api_client.post(self.url, {
-            "phone_number": "+221799999999",
-            "password": "anything",
-        })
+        resp = api_client.post(
+            self.url,
+            {
+                "phone_number": "+221799999999",
+                "password": "anything",
+            },
+        )
         assert resp.status_code == 401
 
 
 @pytest.mark.django_db
 class TestOTPVerification:
-    request_url = "/api/v1/auth/otp/request/"
-    verify_url = "/api/v1/auth/otp/verify/"
+    def test_registration_verifies_user_without_sms(self, api_client):
+        from apps.accounts.models import PhoneVerification, User
 
-    def test_request_otp_creates_verification_record(self, shipper_client, shipper):
-        from apps.accounts.models import PhoneVerification
-        resp = shipper_client.post(self.request_url, {"phone_number": str(shipper.phone_number)})
-        assert resp.status_code == 200
-        assert PhoneVerification.objects.filter(user=shipper).exists()
+        response = api_client.post(
+            "/api/v1/auth/register/", TestRegistration()._payload()
+        )
+        assert response.status_code == 201
+        user = User.objects.get(phone_number="+221771111111")
+        assert user.is_verified
+        assert not PhoneVerification.objects.filter(user=user).exists()
 
-    def test_verify_correct_otp_marks_user_verified(self, shipper_client, shipper):
+    @pytest.mark.parametrize("endpoint", ["request", "verify"])
+    def test_disabled_otp_routes_have_no_side_effects(
+        self, shipper_client, shipper, endpoint
+    ):
         from apps.accounts.models import PhoneVerification
+
+        shipper.is_verified = False
+        shipper.save(update_fields=["is_verified"])
+        response = shipper_client.post(
+            f"/api/v1/auth/otp/{endpoint}/",
+            {
+                "phone_number": str(shipper.phone_number),
+                "otp": "123456",
+            },
+        )
+        assert response.status_code == 404
+        shipper.refresh_from_db()
+        assert not shipper.is_verified
+        assert not PhoneVerification.objects.exists()
+
+    def _serializer(self, shipper, otp):
+        from apps.accounts.serializers import VerifyOTPSerializer
+
+        return VerifyOTPSerializer(
+            data={"phone_number": str(shipper.phone_number), "otp": otp}
+        )
+
+    def test_correct_otp_selects_verification_record(self, shipper):
+        from apps.accounts.models import PhoneVerification
+
         verification = PhoneVerification.objects.create(
             user=shipper,
             otp="123456",
             phone_number=shipper.phone_number,
             expires_at=timezone.now() + timedelta(minutes=10),
         )
-        resp = shipper_client.post(self.verify_url, {
-            "phone_number": str(shipper.phone_number),
-            "otp": "123456",
-        })
-        assert resp.status_code == 200
-        shipper.refresh_from_db()
-        assert shipper.is_verified
+        serializer = self._serializer(shipper, "123456")
+        assert serializer.is_valid(), serializer.errors
+        assert serializer.validated_data["verification"] == verification
 
-    def test_verify_wrong_otp_fails(self, shipper_client, shipper):
+    def test_wrong_otp_fails(self, shipper):
         from apps.accounts.models import PhoneVerification
+
         PhoneVerification.objects.create(
             user=shipper,
             otp="123456",
             phone_number=shipper.phone_number,
             expires_at=timezone.now() + timedelta(minutes=10),
         )
-        resp = shipper_client.post(self.verify_url, {
-            "phone_number": str(shipper.phone_number),
-            "otp": "000000",
-        })
-        assert resp.status_code == 400
+        serializer = self._serializer(shipper, "000000")
+        assert not serializer.is_valid()
+        assert str(serializer.errors["otp"][0]) == "Incorrect OTP."
 
-    def test_verify_expired_otp_fails(self, shipper_client, shipper):
+    def test_expired_otp_fails(self, shipper):
         from apps.accounts.models import PhoneVerification
+
         PhoneVerification.objects.create(
             user=shipper,
             otp="123456",
             phone_number=shipper.phone_number,
             expires_at=timezone.now() - timedelta(minutes=1),
         )
-        resp = shipper_client.post(self.verify_url, {
-            "phone_number": str(shipper.phone_number),
-            "otp": "123456",
-        })
-        assert resp.status_code == 400
+        serializer = self._serializer(shipper, "123456")
+        assert not serializer.is_valid()
+        assert str(serializer.errors["otp"][0]) == "Invalid or expired OTP."
 
-    def test_verify_used_otp_fails(self, shipper_client, shipper):
+    def test_used_otp_fails(self, shipper):
         from apps.accounts.models import PhoneVerification
+
         PhoneVerification.objects.create(
             user=shipper,
             otp="123456",
@@ -147,11 +188,9 @@ class TestOTPVerification:
             expires_at=timezone.now() + timedelta(minutes=10),
             is_used=True,
         )
-        resp = shipper_client.post(self.verify_url, {
-            "phone_number": str(shipper.phone_number),
-            "otp": "123456",
-        })
-        assert resp.status_code == 400
+        serializer = self._serializer(shipper, "123456")
+        assert not serializer.is_valid()
+        assert str(serializer.errors["otp"][0]) == "Invalid or expired OTP."
 
 
 @pytest.mark.django_db

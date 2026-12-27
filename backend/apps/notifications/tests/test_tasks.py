@@ -2,12 +2,13 @@
 Tests for notification tasks (in-app notification creation).
 Celery tasks are called synchronously (CELERY_TASK_ALWAYS_EAGER).
 """
-import pytest
+
 from unittest.mock import patch
+
+import pytest
 
 from apps.notifications.models import Notification
 from apps.notifications.tasks import (
-    notify_bid_accepted,
     notify_new_order_posted,
     notify_order_status_change,
     send_notification_task,
@@ -83,20 +84,20 @@ class TestNotifyNewOrderPosted:
 
 
 @pytest.mark.django_db
-class TestNotifyBidAccepted:
-    def test_notifies_carrier(self, posted_order, driver, vehicle):
-        from apps.orders.models import OrderBid
-        bid = OrderBid.objects.create(
-            order=posted_order,
-            carrier=driver,
-            vehicle=vehicle,
-            price=145_000,
-            status=OrderBid.BidStatus.ACCEPTED,
+class TestNotifyOrderAccepted:
+    def test_notifies_carrier(self, posted_order, driver_client, driver, vehicle):
+        # Direct order acceptance replaced bids; exercise the actual API event.
+        response = driver_client.post(
+            f"/api/v1/orders/{posted_order.id}/accept/", {"vehicle": str(vehicle.id)}
         )
-        notify_bid_accepted(str(bid.id))
-        notif = Notification.objects.filter(user=driver).first()
-        assert notif is not None
-        assert "accepted" in notif.title.lower() or "accepted" in notif.body.lower()
+        assert response.status_code == 200
+        notif = Notification.objects.get(
+            user=driver, notification_type="ORDER_ASSIGNED"
+        )
+        assert notif.title == "New Job Assigned"
+        assert posted_order.reference in notif.body
+        assert notif.data["order_id"] == str(posted_order.id)
 
-    def test_nonexistent_bid_does_not_raise(self):
-        notify_bid_accepted("00000000-0000-0000-0000-000000000000")
+    def test_nonexistent_order_does_not_raise(self):
+        notify_order_status_change("00000000-0000-0000-0000-000000000000", "ASSIGNED")
+        assert not Notification.objects.exists()

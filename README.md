@@ -3,6 +3,15 @@
 **Freight brokerage & truck dispatching platform for Senegal.**
 Connects shippers with carriers. Real-time GPS tracking, mobile money payments (Wave, Orange Money, Free Money), in-app messaging, and push notifications.
 
+New engineers: start with the [local environment guide](docs/engineering-onboarding.md).
+Run `$dev-onboard` in Codex or `/dev-onboard` in Claude Code to execute setup
+and readiness checks; add `status` for inspection only.
+
+For gated feature work, use `$aidlc` in Codex or `/aidlc` in Claude Code.
+See [AI-DLC setup and usage](docs/aidlc.md) and
+[installation validation and baseline limitations](docs/aidlc-validation.md).
+Commit and publication operations are disabled until separately authorized.
+
 ---
 
 ## Stack
@@ -26,7 +35,7 @@ Connects shippers with carriers. Real-time GPS tracking, mobile money payments (
 ### 1. Clone and configure
 
 ```bash
-git clone <repo>
+git clone https://github.com/varmashanthanu/mess.git
 cd mess
 cp .env.example .env
 # Edit .env — at minimum set DJANGO_SECRET_KEY and POSTGRES_PASSWORD
@@ -207,7 +216,7 @@ The compose file is pre-tuned for 1 CPU / 2 GB RAM:
 
 ```bash
 # On the LXC container
-git clone <repo>
+git clone https://github.com/varmashanthanu/mess.git
 cd mess
 cp .env.example .env  # Fill in production values
 docker compose up -d  # Uses production settings (no override file)
